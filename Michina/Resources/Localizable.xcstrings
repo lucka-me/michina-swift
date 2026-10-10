@@ -91,6 +91,26 @@
         }
       }
     },
+    "CharacterRecognitionInferencePage.Output.RectangleConfidence %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Box: %@"
+          }
+        }
+      }
+    },
+    "CharacterRecognitionInferencePage.Output.TextConfidence %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text: %@"
+          }
+        }
+      }
+    },
     "CharacterRecognitionInferenceTab.Action.ClearOutputHistory" : {
       "localizations" : {
         "en" : {
@@ -195,26 +215,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "CharacterRecognitionInferenceTab.Output.RectangleConfidence %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box: %@"
-          }
-        }
-      }
-    },
-    "CharacterRecognitionInferenceTab.Output.TextConfidence %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text: %@"
           }
         }
       }
