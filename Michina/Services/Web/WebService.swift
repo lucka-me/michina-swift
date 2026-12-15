@@ -167,10 +167,14 @@ fileprivate extension WebService {
         request: Request,
         context: WebServiceRequestContext
     ) async throws -> PredictResponse {
-        let requestContent = try await request.decode(
-            as: PredictRequest.self,
-            context: context
-        )
+        let requestContent = try await PredictRequest.$modelRevision.withValue(
+            await inference.modelRevision
+        ) {
+            try await request.decode(
+                as: PredictRequest.self,
+                context: context
+            )
+        }
         
         reportContinuation.yield(
             .predict(

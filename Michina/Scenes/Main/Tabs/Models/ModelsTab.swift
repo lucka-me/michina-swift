@@ -12,6 +12,7 @@ struct ModelsTab : TabContent {
     @Environment(\.alert) private var alert
     
     @State private var cache = InferenceService.default.cache
+    @State private var settings = InferenceServiceSettings.shared
     
     @State private var searchText: String = ""
     
@@ -92,7 +93,7 @@ fileprivate extension ModelsTab {
                 .lineLimit(1)
             HStack {
                 ForEach(InferenceModel.Category.allCases) { category in
-                    if let model = suite.models[category] {
+                    if let model = suite.models(settings.modelRevision)[category] {
                         label(model: model)
                     }
                 }

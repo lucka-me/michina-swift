@@ -127,6 +127,11 @@ extension PredictRequest : Decodable {
 }
 
 extension PredictRequest {
+    @TaskLocal
+    static var modelRevision = InferenceModelSuite.Revision.revision2
+}
+
+extension PredictRequest {
     var category: InferenceModelSuite.Category {
         switch self {
         case .facialRecognition(_): .facialRecognition
@@ -157,7 +162,8 @@ fileprivate extension PredictRequest {
             let model = InferenceModel.find(
                 suiteCategory: suiteCategory,
                 suiteName: suiteName,
-                modelCategory: modelCategory
+                modelCategory: modelCategory,
+                revision: modelRevision
             )
         else {
             throw HTTPError(

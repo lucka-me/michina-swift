@@ -27,6 +27,7 @@ public extension InferenceModelSuite.Provider {
         
         public func fetch(
             suite: InferenceModelSuite,
+            revision: InferenceModelSuite.Revision,
             to cacheDirectory: URL,
             with taskScheduling: some ConstrainedTaskScheduling,
             reporting progress: Progress?
@@ -38,6 +39,7 @@ public extension InferenceModelSuite.Provider {
                 from: baseURL
                     .appending(components: "api", "models")
                     .appending(components: Self.namespace, suite.name)
+                    .appending(components: "revision", revision.branch)
             )
             
             var sources: [ Source ]
@@ -52,7 +54,7 @@ public extension InferenceModelSuite.Provider {
                     }
                     return .init(
                         repository: suite.name,
-                        revision: information.sha,
+                        commit: information.sha,
                         path: sibling.rfilename,
                         size: 1
                     )
@@ -71,7 +73,8 @@ public extension InferenceModelSuite.Provider {
                         group.addTask {
                             try await source(
                                 suite: suite,
-                                revision: information.sha,
+                                revision: revision,
+                                commit: information.sha,
                                 path: sibling.rfilename,
                                 cacheDirectory: cacheDirectory,
                                 with: taskScheduling
@@ -89,7 +92,7 @@ public extension InferenceModelSuite.Provider {
             progress?.completedUnitCount = 0
             progress?.totalUnitCount = sources.reduce(0) { $0 + $1.size }
             
-            let directoryURL = suite.directoryURL(in: cacheDirectory)
+            let directoryURL = suite.directoryURL(in: cacheDirectory, revision: revision)
             
             try await withThrowingTaskGroup { group in
                 for source in sources[..<modelStartIndex] {
@@ -120,7 +123,7 @@ public extension InferenceModelSuite.Provider {
             
             if
                 suite.category == .facialRecognition,
-                let model = suite.models[.recognition]
+                let model = suite.models(revision)[.recognition]
             {
                 try Self.addBatchDimension(for: model, in: cacheDirectory)
             }
@@ -188,18 +191,19 @@ fileprivate extension InferenceModelSuite.Provider.ImmichAppEndpoint {
 fileprivate extension InferenceModelSuite.Provider.ImmichAppEndpoint {
     func source(
         suite: InferenceModelSuite,
-        revision: String,
+        revision: InferenceModelSuite.Revision,
+        commit: String,
         path: String,
         cacheDirectory: URL,
         with taskScheduling: some ConstrainedTaskScheduling
     ) async throws -> Source {
         let destination = suite
-            .directoryURL(in: cacheDirectory)
+            .directoryURL(in: cacheDirectory, revision: revision)
             .appending(path: path)
         if let fileSize = destination.fileSize {
             return .init(
                 repository: suite.name,
-                revision: revision,
+                commit: commit,
                 path: path,
                 size: fileSize
             )
@@ -208,12 +212,12 @@ fileprivate extension InferenceModelSuite.Provider.ImmichAppEndpoint {
             from: baseURL
                 .appending(components: "api", "models")
                 .appending(components: Self.namespace, suite.name)
-                .appending(components: "treesize", revision)
+                .appending(components: "treesize", commit)
                 .appending(path: path)
         )
         let source = Source(
             repository: suite.name,
-            revision: revision,
+            commit: commit,
             path: path,
             size: treeSize.size
         )
@@ -224,7 +228,9 @@ fileprivate extension InferenceModelSuite.Provider.ImmichAppEndpoint {
         // Pre download small files
         try await taskScheduling.addDownloadTask(
             from: resolvingURL(for: source),
-            to: suite.directoryURL(in: cacheDirectory).appending(path: source.path),
+            to: suite
+                .directoryURL(in: cacheDirectory, revision: revision)
+                .appending(path: source.path),
             reporting: nil
         )
         
@@ -234,7 +240,7 @@ fileprivate extension InferenceModelSuite.Provider.ImmichAppEndpoint {
     func resolvingURL(for source: Source) -> URL {
         baseURL
             .appending(components: Self.namespace, source.repository)
-            .appending(components: "resolve", source.revision)
+            .appending(components: "resolve", source.commit)
             .appending(path: source.path)
     }
 }
@@ -264,13 +270,13 @@ fileprivate struct TreeSize : Decodable {
 
 fileprivate struct Source {
     let repository: String
-    let revision: String
+    let commit: String
     let path: String
     let size: Int64
     
-    init(repository: String, revision: String, path: String, size: Int64) {
+    init(repository: String, commit: String, path: String, size: Int64) {
         self.repository = repository
-        self.revision = revision
+        self.commit = commit
         self.path = path
         self.size = size
     }

@@ -181,7 +181,7 @@ fileprivate extension InferenceServiceSettingsTab {
     func preloadableModels(in suite: InferenceModelSuite) -> [ InferenceModel ] {
         InferenceModel.Category.allCases.compactMap { category in
             guard
-                let model = suite.models[category],
+                let model = suite.models(settings.modelRevision)[category],
                 !settings.preloadModels.contains(model)
             else {
                 return nil

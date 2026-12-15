@@ -181,22 +181,26 @@ fileprivate extension InferenceModelSuite {
         .init(
             category: category,
             name: name,
-            provider: .apple,
-            models: modelCategories.reduce(into: [ : ]) {
-                $0[$1] = .init(
-                    suiteCategory: category,
-                    suiteName: name,
-                    category: $1,
-                    provider: .apple,
-                    compatibility: .efficientCoreML
-                )
-            }
+            providers: [ nil : .apple ],
+            revisions: [
+                nil : modelCategories.reduce(into: [ : ]) {
+                    $0[$1] = .init(
+                        suiteCategory: category,
+                        suiteName: name,
+                        category: $1,
+                        revision: nil,
+                        provider: .apple,
+                        compatibility: .efficientCoreML
+                    )
+                }
+            ]
         )
     }
     
     @ArrayBuilder<Self>
     static func immichApp(
         in category: Category,
+        revisions: [ Revision ] = [ .legacy ],
         compatibility: InferenceModel.Compatibility = .efficientCoreML,
         @ArrayBuilder<String> names: () -> [ String ]
     ) -> [ Self ] {
@@ -204,13 +208,18 @@ fileprivate extension InferenceModelSuite {
             .init(
                 category: category,
                 name: name,
-                provider: .immichApp,
-                models: InferenceModel.create(
-                    suiteCategory: category,
-                    suiteName: name,
-                    provider: .immichApp,
-                    compatibility: compatibility
-                )
+                providers: revisions.reduce(into: [ : ]) {
+                    $0[$1] = .immichApp
+                },
+                revisions: revisions.reduce(into: [ : ]) {
+                    $0[$1] = InferenceModel.create(
+                        suiteCategory: category,
+                        suiteName: name,
+                        revision: $1,
+                        provider: .immichApp,
+                        compatibility: compatibility
+                    )
+                }
             )
         }
     }
@@ -225,16 +234,21 @@ fileprivate extension InferenceModelSuite {
             .init(
                 category: category,
                 name: name,
-                provider: .immichApp,
-                models: compatibilities.reduce(into: [ : ]) { partial, pair in
-                    partial[pair.key] = .init(
-                        suiteCategory: category,
-                        suiteName: name,
-                        category: pair.key,
-                        provider: .immichApp,
-                        compatibility: pair.value
-                    )
-                }
+                providers: [
+                    .legacy : .immichApp
+                ],
+                revisions: [
+                    .legacy: compatibilities.reduce(into: [ : ]) { partial, pair in
+                        partial[pair.key] = .init(
+                            suiteCategory: category,
+                            suiteName: name,
+                            category: pair.key,
+                            revision: .legacy,
+                            provider: .immichApp,
+                            compatibility: pair.value
+                        )
+                    }
+                ]
             )
         }
     }
@@ -248,13 +262,18 @@ fileprivate extension InferenceModelSuite {
             .init(
                 category: .characterRecognition,
                 name: name,
-                provider: .rapidOCR,
-                models: InferenceModel.create(
-                    suiteCategory: .characterRecognition,
-                    suiteName: name,
-                    provider: .immichApp,
-                    compatibility: compatibility
-                )
+                providers: [
+                    .legacy : .rapidOCR,
+                ],
+                revisions: [
+                    .legacy: InferenceModel.create(
+                        suiteCategory: .characterRecognition,
+                        suiteName: name,
+                        revision: .legacy,
+                        provider: .rapidOCR,
+                        compatibility: compatibility
+                    ),
+                ]
             )
         }
     }
@@ -264,6 +283,7 @@ fileprivate extension InferenceModel {
     static func create(
         suiteCategory: InferenceModelSuite.Category,
         suiteName: String,
+        revision: InferenceModelSuite.Revision?,
         provider: InferenceModelSuite.Provider,
         compatibility: Compatibility
     ) -> [ Category : Self ] {
@@ -278,6 +298,7 @@ fileprivate extension InferenceModel {
                 suiteCategory: suiteCategory,
                 suiteName: suiteName,
                 category: $1,
+                revision: revision,
                 provider: provider,
                 compatibility: compatibility
             )

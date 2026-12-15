@@ -25,28 +25,36 @@ struct SearchInferenceTab : TabContent {
     private let service = InferenceService.default
     
     init(suiteName: String?) {
+        let revision = InferenceServiceSettings.shared.modelRevision
         if let suiteName {
+            let visualModels = VisualGrid.models[revision]!
             self._visualModel = if
-                let model = VisualGrid.models.first(
+                let model = visualModels.first(
                     where: { $0.suiteName == suiteName }
                 )
             {
                 .init(initialValue: model)
             } else {
-                .init(initialValue: VisualGrid.models.first!)
+                .init(initialValue: visualModels.first!)
             }
+            
+            let textualModels = TextualForm.models[revision]!
             self._textualModel = if
-                let model = TextualForm.models.first(
+                let model = textualModels.first(
                     where: { $0.suiteName == suiteName }
                 )
             {
                 .init(initialValue: model)
             } else {
-                .init(initialValue: TextualForm.models.first!)
+                .init(initialValue: textualModels.first!)
             }
         } else {
-            self._visualModel = .init(initialValue: VisualGrid.models.first!)
-            self._textualModel = .init(initialValue: TextualForm.models.first!)
+            self._visualModel = .init(
+                initialValue: VisualGrid.models[revision]!.first!
+            )
+            self._textualModel = .init(
+                initialValue: TextualForm.models[revision]!.first!
+            )
         }
     }
     

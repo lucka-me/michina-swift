@@ -11,20 +11,20 @@ public struct InferenceModelSuite : Sendable {
     public let category: Category
     public let name: String
     
-    public let provider: Provider
+    private let providers: [ Revision? : Provider ]
     
-    public let models: [ InferenceModel.Category : InferenceModel ]
+    private let revisions: [ Revision? : [ InferenceModel.Category : InferenceModel ] ]
     
     internal init(
         category: Category,
         name: String,
-        provider: Provider,
-        models: [ InferenceModel.Category : InferenceModel ]
+        providers: [ Revision? : Provider ],
+        revisions: [ Revision? : [ InferenceModel.Category : InferenceModel ] ]
     ) {
         self.category = category
         self.name = name
-        self.provider = provider
-        self.models = models
+        self.providers = providers
+        self.revisions = revisions
     }
 }
 
@@ -48,8 +48,23 @@ extension InferenceModelSuite : Identifiable {
 }
 
 public extension InferenceModelSuite {
-    @inlinable func directoryURL(in cacheDirectory: URL) -> URL {
+    var isBuiltin: Bool {
+        providers[nil]?.isBuiltin ?? false
+    }
+    
+    @inlinable func directoryURL(
+        in cacheDirectory: URL,
+        revision: InferenceModelSuite.Revision?
+    ) -> URL {
         cacheDirectory
-            .appending(components: category.rawValue, name)
+            .appending(components: category.rawValue, name, revision?.subdirectory ?? "")
+    }
+    
+    func models(_ revision: Revision) -> [ InferenceModel.Category : InferenceModel ] {
+        revisions[revision] ?? revisions[nil] ?? [ : ]
+    }
+    
+    func provider(_ revision: Revision) -> Provider? {
+        providers[revision] ?? providers[nil]
     }
 }

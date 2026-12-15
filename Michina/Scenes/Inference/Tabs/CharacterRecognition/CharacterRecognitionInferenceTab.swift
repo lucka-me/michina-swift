@@ -12,6 +12,8 @@ import SwiftUI
 struct CharacterRecognitionInferenceTab : TabContent {
     @Environment(\.alert) private var alert
     
+    @State private var settings = InferenceServiceSettings.shared
+    
     @State private var values = ViewValues()
     
     @State private var isInspectorPresented = true
@@ -27,24 +29,33 @@ struct CharacterRecognitionInferenceTab : TabContent {
     private let service = InferenceService.default
     
     init(suiteName: String?) {
+        let revision = InferenceServiceSettings.shared.modelRevision
+        
         if let suiteName {
+            let detectionModels = Self.detectionModels[revision]!
             self._detectionModel = if
-                let model = Self.detectionModels.first(where: { $0.suiteName == suiteName })
+                let model = detectionModels.first(where: { $0.suiteName == suiteName })
             {
                 .init(initialValue: model)
             } else {
-                .init(initialValue: Self.detectionModels.first!)
+                .init(initialValue: detectionModels.first!)
             }
+            
+            let recognitionModels = Self.recognitionModels[revision]!
             self._recognitionModel = if
-                let model = Self.recognitionModels.first(where: { $0.suiteName == suiteName })
+                let model = recognitionModels.first(where: { $0.suiteName == suiteName })
             {
                 .init(initialValue: model)
             } else {
-                .init(initialValue: Self.recognitionModels.first!)
+                .init(initialValue: recognitionModels.first!)
             }
         } else {
-            self._detectionModel = .init(initialValue: Self.detectionModels.first!)
-            self._recognitionModel = .init(initialValue: Self.recognitionModels.first!)
+            self._detectionModel = .init(
+                initialValue: Self.detectionModels[revision]!.first!
+            )
+            self._recognitionModel = .init(
+                initialValue: Self.recognitionModels[revision]!.first!
+            )
         }
     }
     
@@ -67,6 +78,7 @@ struct CharacterRecognitionInferenceTab : TabContent {
                 }
                 .formStyle(.grouped)
             }
+            .onChange(of: settings.modelRevision, handleModelRevisionChanged)
         }
     }
 }
@@ -76,10 +88,34 @@ extension CharacterRecognitionInferenceTab {
 }
 
 fileprivate extension CharacterRecognitionInferenceTab {
-    static let detectionModels = InferenceModelSuite.all[category]!
-        .compactMap { $0.models[.detection] }
-    static let recognitionModels = InferenceModelSuite.all[category]!
-        .compactMap { $0.models[.recognition] }
+    static let detectionModels = InferenceModel.groupByRevision(
+        suiteCategory: category,
+        modelCategory: .detection
+    )
+    static let recognitionModels = InferenceModel.groupByRevision(
+        suiteCategory: category,
+        modelCategory: .recognition
+    )
+}
+
+fileprivate extension CharacterRecognitionInferenceTab {
+    func handleModelRevisionChanged() {
+        let revision = settings.modelRevision
+        detectionModel = if
+            let model = InferenceModel.find(model: detectionModel, revision: revision)
+        {
+            model
+        } else {
+            Self.detectionModels[revision]!.first!
+        }
+        recognitionModel = if
+            let model = InferenceModel.find(model: recognitionModel, revision: revision)
+        {
+            model
+        } else {
+            Self.recognitionModels[revision]!.first!
+        }
+    }
 }
 
 fileprivate extension CharacterRecognitionInferenceTab {
@@ -125,7 +161,7 @@ fileprivate extension CharacterRecognitionInferenceTab {
                 InferenceModel.Category.detection.titleKey,
                 selection: $detectionModel
             ) {
-                ForEach(Self.detectionModels) { model in
+                ForEach(Self.detectionModels[settings.modelRevision]!) { model in
                     Text(model.suiteName)
                         .tag(model)
                 }
@@ -134,7 +170,7 @@ fileprivate extension CharacterRecognitionInferenceTab {
                 InferenceModel.Category.recognition.titleKey,
                 selection: $recognitionModel
             ) {
-                ForEach(Self.recognitionModels) { model in
+                ForEach(Self.recognitionModels[settings.modelRevision]!) { model in
                     Text(model.suiteName)
                         .tag(model)
                 }
@@ -511,4 +547,3 @@ fileprivate extension CGRect {
         self.origin.y + (self.height / 2)
     }
 }
-

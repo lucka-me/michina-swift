@@ -180,7 +180,8 @@ fileprivate extension CharacterRecognitionInferencePipeline {
         case .apple: .find(
             suiteCategory: .characterRecognition,
             suiteName: input.recognitionModel.suiteName,
-            modelCategory: .detection
+            modelCategory: .detection,
+            revision: .legacy
         )!
         default: input.detectionModel
         }

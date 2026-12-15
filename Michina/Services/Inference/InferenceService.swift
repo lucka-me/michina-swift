@@ -15,6 +15,8 @@ final class InferenceService {
     
     nonisolated private let inferenceTaskGroup: ConstrainedTaskGroup<Void>
     
+    private let settings = InferenceServiceSettings.shared
+    
     init(
         maxTaskCount: Int = ProcessInfo.processInfo.processorCount
     ) {
@@ -24,6 +26,12 @@ final class InferenceService {
 
 extension InferenceService {
     static let `default`: InferenceService = .init()
+}
+
+extension InferenceService {
+    var modelRevision: InferenceModelSuite.Revision {
+        settings.modelRevision
+    }
 }
 
 extension InferenceService {

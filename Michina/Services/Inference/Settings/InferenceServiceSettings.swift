@@ -14,6 +14,15 @@ import SwiftUI
 final class InferenceServiceSettings {
     let executionProvider = ExecutionProviderSettings.shared
     
+    var modelRevision: InferenceModelSuite.Revision {
+        didSet {
+            storage.modelRevision = modelRevision
+            preloadModels = preloadModels.compactMap {
+                .find(model: $0, revision: modelRevision)
+            }
+        }
+    }
+    
     var preloadModels: [ InferenceModel ] {
         didSet {
             storage.preloadModels = preloadModels
@@ -37,9 +46,13 @@ final class InferenceServiceSettings {
     private let storage = Storage()
     
     private init() {
+        let modelRevision = storage.modelRevision
+        
+        self.modelRevision = modelRevision
         self.preloadModels = storage.preloadModels
             .split(separator: ",")
-            .compactMap(InferenceModel.find(id:))
+            .compactMap { InferenceModel.find(id: $0, revision: modelRevision) }
+        
         self.immichAppEndpointURL = storage.immichAppEndpointURL
         self.persistOptimizations = storage.persistOptimizations
         self.loadedLifespan = storage.loadedLifespan
@@ -73,6 +86,9 @@ extension InferenceServiceSettings {
 
 fileprivate extension InferenceServiceSettings {
     struct Storage {
+        @AppStorage("InferenceService.ModelRevision")
+        var modelRevision = InferenceModelSuite.Revision.legacy
+        
         @AppStorage("InferenceService.PreloadModels")
         var preloadModels: String = ""
         

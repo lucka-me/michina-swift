@@ -17,6 +17,8 @@ extension SearchInferenceTab {
         @Environment(\.alert) private var alert
         @Environment(\.locale) private var locale
         
+        @State private var settings = InferenceServiceSettings.shared
+        
         @State private var values = ViewValues()
         
         @State private var searchText: String = ""
@@ -41,13 +43,16 @@ extension SearchInferenceTab {
                 ForEach(outputs.reversed(), content: section(output:))
             }
             .formStyle(.grouped)
+            .onChange(of: settings.modelRevision, handleModelRevisionChanged)
         }
     }
 }
 
 extension SearchInferenceTab.TextualForm {
-    static let models = InferenceModelSuite.all[.search]!
-        .compactMap { $0.models[.textual] }
+    static let models = InferenceModel.groupByRevision(
+        suiteCategory: .search,
+        modelCategory: .textual
+    )
 }
 
 extension SearchInferenceTab.TextualForm {
@@ -91,6 +96,17 @@ fileprivate extension SearchInferenceTab.TextualForm {
         
         init() {
             self.languageCode = storage.languageCode
+        }
+    }
+}
+
+fileprivate extension SearchInferenceTab.TextualForm {
+    func handleModelRevisionChanged() {
+        let revision = settings.modelRevision
+        model = if let model = InferenceModel.find(model: model, revision: revision) {
+            model
+        } else {
+            Self.models[revision]!.first!
         }
     }
 }
@@ -162,7 +178,7 @@ fileprivate extension SearchInferenceTab.TextualForm {
                 "SearchInferenceTab.TextualForm.Input.Model",
                 selection: $model
             ) {
-                ForEach(Self.models) { model in
+                ForEach(Self.models[settings.modelRevision]!) { model in
                     Text(model.suiteName)
                         .tag(model)
                 }

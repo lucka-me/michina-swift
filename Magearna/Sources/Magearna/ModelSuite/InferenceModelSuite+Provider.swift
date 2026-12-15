@@ -24,9 +24,3 @@ public extension InferenceModelSuite.Provider {
         }
     }
 }
-
-public extension InferenceModelSuite {
-    @inlinable var isBuiltin: Bool {
-        provider.isBuiltin
-    }
-}

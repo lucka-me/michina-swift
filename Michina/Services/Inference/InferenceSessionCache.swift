@@ -65,7 +65,7 @@ extension InferenceSessionCache {
         for model: InferenceModel,
         preferredLifespan: Duration? = nil
     ) async throws -> InferenceSession? {
-        guard !model.isBuiltin else {
+        guard !model.isBuiltin, let revision = model.revision else {
             return nil
         }
         if let session = sessions[model] {
@@ -89,7 +89,7 @@ extension InferenceSessionCache {
         let session: InferenceSession
         do {
             if !FileManager.default.fileExists(at: model.modelFileURL(in: cacheDirectory)) {
-                try await fetch(suite: model.suite)
+                try await fetch(suite: model.suite, revision: revision)
             }
             
             let options = settings.inferenceSessionOptions(for: model.compatibility)
@@ -225,7 +225,10 @@ fileprivate extension InferenceSessionCache {
 }
 
 fileprivate extension InferenceSessionCache {
-    func fetch(suite: InferenceModelSuite) async throws {
+    func fetch(
+        suite: InferenceModelSuite,
+        revision: InferenceModelSuite.Revision
+    ) async throws {
         guard fetchContinuations[suite] == nil else {
             try await withCheckedThrowingContinuation {
                 fetchContinuations[suite]!.append($0)
@@ -242,16 +245,17 @@ fileprivate extension InferenceSessionCache {
             fetchProgresses.removeValue(forKey: suite)
         }
         
+        let endpoint: InferenceModelSuite.Provider.ExternalEndpoint?
+        endpoint = switch suite.provider(revision) {
+        case .immichApp: settings.immichAppEndpoint
+        case .rapidOCR: .rapidOCR
+        default: nil
+        }
+        
         do {
-            let endpoint: InferenceModelSuite.Provider.ExternalEndpoint?
-            endpoint = switch suite.provider {
-            case .immichApp: settings.immichAppEndpoint
-            case .rapidOCR: .rapidOCR
-            case .apple: nil
-            }
-            
             try await endpoint?.fetch(
                 suite: suite,
+                revision: revision,
                 to: cacheDirectory,
                 with: fetchTaskGroup,
                 reporting: progress
