@@ -147,6 +147,12 @@ public extension InferenceModelSuite {
         .characterRecognition: Array {
             // Failed to parse the model specification. Error: Unable to parse ML Program: in
             // operation MaxPool.0: ceil_mode must be False when pad_type is equal to same
+            immichApp(in: .characterRecognition, revisions: [ .revision2 ]) {
+                "PP-OCRv6_medium"
+                "PP-OCRv6_small"
+                "PP-OCRv6_tiny"
+            }
+            
             rapidOCR(compatibility: .neuralNetworkCoreML) {
                 "PP-OCRv5_server"
             }
@@ -264,6 +270,7 @@ fileprivate extension InferenceModelSuite {
                 name: name,
                 providers: [
                     .legacy : .rapidOCR,
+                    .revision2 : .immichApp
                 ],
                 revisions: [
                     .legacy: InferenceModel.create(
@@ -272,6 +279,13 @@ fileprivate extension InferenceModelSuite {
                         revision: .legacy,
                         provider: .rapidOCR,
                         compatibility: compatibility
+                    ),
+                    .revision2: InferenceModel.create(
+                        suiteCategory: .characterRecognition,
+                        suiteName: name,
+                        revision: .revision2,
+                        provider: .immichApp,
+                        compatibility: .efficientCoreML
                     ),
                 ]
             )

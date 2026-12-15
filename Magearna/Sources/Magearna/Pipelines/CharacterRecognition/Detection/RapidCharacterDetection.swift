@@ -31,21 +31,49 @@ struct RapidCharacterDetection : CharacterDetectionFunction {
         }
         
         let scaledImage = try scale(image: image, maximalResolution: maximalResolution)
-        let data = try scaledImage.decodeForONNX(
-            gamma: StaticConfigurations.gamma,
-            reverseChannels: true
-        )
-        let inputShape = StaticConfigurations.inputShape(for: scaledImage)
-        precondition(
-            data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
-            "The length of input data doesn't match the input shape, check the processing."
-        )
+        
+        let data: Data
+        let inputShape: [ NSNumber ]
+        let elementType: ORTTensorElementDataType
+        
+        switch session.model.revision! {
+        case .legacy:
+            data = try scaledImage.decodeForONNX(
+                gamma: StaticConfigurations.gamma,
+                reverseChannels: true
+            )
+            inputShape = [
+                StaticConfigurations.batchSize,
+                StaticConfigurations.channelCount,
+                scaledImage.height as NSNumber,
+                scaledImage.width as NSNumber,
+            ]
+            precondition(
+                data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
+                "The length of input data doesn't match the input shape, check the processing."
+            )
+            elementType = .float
+        case .revision2:
+            data = try scaledImage.interleavedIntegerData()
+            inputShape = [
+                StaticConfigurations.batchSize,
+                scaledImage.height as NSNumber,
+                scaledImage.width as NSNumber,
+                StaticConfigurations.channelCount,
+            ]
+            precondition(
+                data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<UInt8>.size,
+                "The length of input data doesn't match the input shape, check the processing."
+            )
+            elementType = .uInt8
+        }
         
         let inputValue = try ORTValue(
             tensorData: .init(data: data),
-            elementType: .float,
+            elementType: elementType,
             shape: inputShape
         )
+        
         let outputs = try session.session.run(
             withInputs: [ session.inputNames[0] : inputValue ],
             outputNames: .init(session.outputNames),
@@ -70,15 +98,6 @@ fileprivate extension RapidCharacterDetection {
         static let channelCount: NSNumber = 3
         
         static let expandRatio = 1.6
-        
-        static func inputShape(for image: CGImage) -> [ NSNumber ] {
-            [
-                batchSize,
-                channelCount,
-                image.height as NSNumber,
-                image.width as NSNumber,
-            ]
-        }
         
         static func align(length: CGFloat) -> CGFloat {
             round(length / inputSizeBase) * inputSizeBase
@@ -160,10 +179,19 @@ fileprivate extension RapidCharacterDetection {
         }
         
         let confidencesShape = try confidencesValue.tensorTypeAndShapeInfo().shape
-        let bufferSize = vImage.Size(
-            width: confidencesShape[3].intValue,
-            height: confidencesShape[2].intValue
-        )
+        let bufferSize: vImage.Size
+        switch session.model.revision! {
+        case .legacy:
+            bufferSize = .init(
+                width: confidencesShape[3].intValue,
+                height: confidencesShape[2].intValue
+            )
+        case .revision2:
+            bufferSize = .init(
+                width: confidencesShape[2].intValue,
+                height: confidencesShape[1].intValue
+            )
+        }
         
         let pixelFormat = vImage.PlanarF.self
         let binaryBuffer = vImage.PixelBuffer(
