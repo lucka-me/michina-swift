@@ -8,6 +8,29 @@
 import Accelerate
 
 extension CGImage {
+    func interleavedIntegerData() throws -> Data {
+        var imageFormat = vImage_CGImageFormat(
+            bitsPerComponent: 8,
+            bitsPerPixel: 8 * 3,
+            colorSpace: self.colorSpace ?? Self.defaultColorSpace,
+            bitmapInfo: .init(
+                alpha: .none,
+                component: .integer,
+                byteOrder: .orderDefault,
+                pixelFormat: .packed
+            )
+        )!
+        let imageBuffer = try vImage.PixelBuffer(
+            cgImage: self,
+            cgImageFormat: &imageFormat,
+            pixelFormat: vImage.Interleaved8x3.self
+        )
+        
+        return imageBuffer.array.withUnsafeBufferPointer { .init($0) }
+    }
+}
+
+extension CGImage {
     func decodeForONNX(gamma: Gamma, reverseChannels: Bool = false) throws -> Data {
         var imageFormat = vImage_CGImageFormat(
             bitsPerComponent: 32,
@@ -78,18 +101,18 @@ extension CGImage {
         return imageBuffer
             .planarBuffers()
             .enumerated()
-            .reduce(into: Data()) { partial, buffer in
-                let gamma = gammas[buffer.offset]
+            .reduce(into: Data()) { partial, enumeration in
+                let gamma = gammas[enumeration.offset]
                 if !gamma.isIdentity {
-                    buffer.element.applyGamma(
+                    enumeration.element.applyGamma(
                         linearParameters: gamma.parameters,
                         exponentialParameters: (1, 0, 1, 0),
                         boundary: 2.0,
-                        destination: buffer.element
+                        destination: enumeration.element
                     )
                 }
                 
-                buffer.element.array.withUnsafeBufferPointer { pointer in
+                enumeration.element.array.withUnsafeBufferPointer { pointer in
                     partial.append(pointer)
                 }
             }
