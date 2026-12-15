@@ -44,12 +44,12 @@ final class InferenceSessionCache {
             bufferingPolicy: .unbounded
         )
         self.touchContinuation = touchContinuation
-        Task.detached(name: "InferenceSessionCache.Touch", priority: .background) {
+        let _ = Task.detached(name: "InferenceSessionCache.Touch", priority: .background) {
             try await self.handle(touchStream: touchStream)
         }
         if !settings.preloadModels.isEmpty {
             let models = settings.preloadModels
-            Task.detached(priority: .background) {
+            let _ = Task.detached(priority: .background) {
                 try await self.load(for: models, preferredLifespan: .zero)
             }
         }
