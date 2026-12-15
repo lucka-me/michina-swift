@@ -43,7 +43,11 @@ extension SearchInferenceTab {
                 ForEach(outputs.reversed(), content: section(output:))
             }
             .formStyle(.grouped)
-            .onChange(of: settings.modelRevision, handleModelRevisionChanged)
+            .onChange(
+                of: settings.modelRevision,
+                initial: true,
+                handleModelRevisionChanged
+            )
         }
     }
 }

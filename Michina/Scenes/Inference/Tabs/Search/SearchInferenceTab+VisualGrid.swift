@@ -49,7 +49,11 @@ extension SearchInferenceTab {
             }
             .contentMargins(.top, 8, for: .scrollContent)
             .contentMargins([ .horizontal, .bottom ], 12, for: .scrollContent)
-            .onChange(of: settings.modelRevision, handleModelRevisionChanged)
+            .onChange(
+                of: settings.modelRevision,
+                initial: true,
+                handleModelRevisionChanged
+            )
         }
     }
 }

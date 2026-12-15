@@ -83,6 +83,11 @@ struct FacialRecognitionInferenceTab : TabContent {
                 }
                 .formStyle(.grouped)
             }
+            .onChange(
+                of: settings.modelRevision,
+                initial: true,
+                handleModelRevisionChanged
+            )
         }
     }
 }
@@ -100,6 +105,26 @@ fileprivate extension FacialRecognitionInferenceTab {
         suiteCategory: category,
         modelCategory: .recognition
     )
+}
+
+fileprivate extension FacialRecognitionInferenceTab {
+    func handleModelRevisionChanged() {
+        let revision = settings.modelRevision
+        detectionModel = if
+            let model = InferenceModel.find(model: detectionModel, revision: revision)
+        {
+            model
+        } else {
+            Self.detectionModels[revision]!.first!
+        }
+        recognitionModel = if
+            let model = InferenceModel.find(model: recognitionModel, revision: revision)
+        {
+            model
+        } else {
+            Self.recognitionModels[revision]!.first!
+        }
+    }
 }
 
 fileprivate extension FacialRecognitionInferenceTab {

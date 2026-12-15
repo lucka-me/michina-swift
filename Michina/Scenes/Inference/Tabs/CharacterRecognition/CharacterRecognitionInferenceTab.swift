@@ -78,7 +78,11 @@ struct CharacterRecognitionInferenceTab : TabContent {
                 }
                 .formStyle(.grouped)
             }
-            .onChange(of: settings.modelRevision, handleModelRevisionChanged)
+            .onChange(
+                of: settings.modelRevision,
+                initial: true,
+                handleModelRevisionChanged
+            )
         }
     }
 }
