@@ -37,16 +37,21 @@ extension VisualSearchInferencePipeline {
             self.resizeMode = preprocessConfiguration.resizeMode
             self.interpolation = preprocessConfiguration.interpolation
             
-            // In OpenClipVisualEncoder.transform, the to_numpy already normalized to [0, 1]
-            self.gammas = .init(capacity: 3) { span in
-                for index in 0 ..< 3 {
-                    span.append(
-                        .openCV(
-                            scaleFactor: 1 / preprocessConfiguration.std[index] / 255,
-                            mean: preprocessConfiguration.mean[index] * 255
+            switch model.revision! {
+            case .legacy:
+                // In OpenClipVisualEncoder.transform, the to_numpy already normalized to [0, 1]
+                self.gammas = .init(capacity: 3) { span in
+                    for index in 0 ..< 3 {
+                        span.append(
+                            .openCV(
+                                scaleFactor: 1 / preprocessConfiguration.std[index] / 255,
+                                mean: preprocessConfiguration.mean[index] * 255
+                            )
                         )
-                    )
+                    }
                 }
+            case .revision2:
+                self.gammas = [ ]
             }
         }
     }
