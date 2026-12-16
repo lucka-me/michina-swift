@@ -8,7 +8,7 @@
 public extension InferenceModelSuite {
     static let all: [ Category : [ InferenceModelSuite ] ] = [
         .facialRecognition : Array {
-            immichApp(in: .facialRecognition) {
+            immichApp(in: .facialRecognition, revisions: Revision.allCases) {
                 "antelopev2"
                 "buffalo_l"
                 "buffalo_m"

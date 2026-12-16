@@ -568,7 +568,7 @@ fileprivate extension FacialRecognitionInferenceTab {
         private var distance: Float? {
             guard
                 let selection,
-                selection.recognitionModel == face.recognitionModel,
+                selection.recognitionModel.suiteName == face.recognitionModel.suiteName,
                 selection.id != face.id
             else {
                 return nil

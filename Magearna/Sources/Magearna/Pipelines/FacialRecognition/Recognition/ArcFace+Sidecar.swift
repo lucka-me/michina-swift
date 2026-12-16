@@ -24,23 +24,28 @@ extension ArcFace {
                 true
             }
             
-            let modelData = try ONNXPartialModel(
-                serializedBytes: Data(contentsOf: model.modelFileURL(in: cacheDirectory)),
-                options: .discardUnknownFields(true)
-            )
-            
-            var subAndMul = (sub: false, mul: false)
-            for node in modelData.graph.node.prefix(8) where !subAndMul.mul || !subAndMul.sub {
-                if node.name.starts(with: "Sub") || node.name.starts(with: "_minus") {
-                    subAndMul.sub = true
-                } else if node.name.starts(with: "Mul") || node.name.starts(with: "_mul") {
-                    subAndMul.mul = true
+            switch model.revision! {
+            case .legacy:
+                let modelData = try ONNXPartialModel(
+                    serializedBytes: Data(contentsOf: model.modelFileURL(in: cacheDirectory)),
+                    options: .discardUnknownFields(true)
+                )
+                
+                var subAndMul = (sub: false, mul: false)
+                for node in modelData.graph.node.prefix(8) where !subAndMul.mul || !subAndMul.sub {
+                    if node.name.starts(with: "Sub") || node.name.starts(with: "_minus") {
+                        subAndMul.sub = true
+                    } else if node.name.starts(with: "Mul") || node.name.starts(with: "_mul") {
+                        subAndMul.mul = true
+                    }
                 }
-            }
-            self.gamma = if subAndMul.sub, subAndMul.mul {
-                .range(0 ... 255)
-            } else {
-                .range(-1 ... 1)
+                self.gamma = if subAndMul.sub, subAndMul.mul {
+                    .range(0 ... 255)
+                } else {
+                    .range(-1 ... 1)
+                }
+            case .revision2:
+                gamma = .identity
             }
         }
     }
