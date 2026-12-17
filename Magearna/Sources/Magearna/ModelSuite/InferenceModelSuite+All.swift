@@ -8,7 +8,7 @@
 public extension InferenceModelSuite {
     static let all: [ Category : [ InferenceModelSuite ] ] = [
         .facialRecognition : Array {
-            immichApp(in: .facialRecognition, revisions: Revision.allCases) {
+            immichApp(in: .facialRecognition) {
                 "antelopev2"
                 "buffalo_l"
                 "buffalo_m"
@@ -206,7 +206,7 @@ fileprivate extension InferenceModelSuite {
     @ArrayBuilder<Self>
     static func immichApp(
         in category: Category,
-        revisions: [ Revision ] = [ .legacy ],
+        revisions: [ Revision ] = Revision.allCases,
         compatibility: InferenceModel.Compatibility = .efficientCoreML,
         @ArrayBuilder<String> names: () -> [ String ]
     ) -> [ Self ] {
@@ -240,21 +240,25 @@ fileprivate extension InferenceModelSuite {
             .init(
                 category: category,
                 name: name,
-                providers: [
-                    .legacy : .immichApp
-                ],
-                revisions: [
-                    .legacy: compatibilities.reduce(into: [ : ]) { partial, pair in
-                        partial[pair.key] = .init(
+                providers: Revision.allCases.reduce(into: [ : ]) {
+                    $0[$1] = .immichApp
+                },
+                revisions: Revision.allCases.reduce(
+                    into: [ : ]
+                ) { partialRevisions, revision in
+                    partialRevisions[revision] = compatibilities.reduce(
+                        into: [ : ]
+                    ) { partialModels, compatibilityPair in
+                        partialModels[compatibilityPair.key] = .init(
                             suiteCategory: category,
                             suiteName: name,
-                            category: pair.key,
-                            revision: .legacy,
+                            category: compatibilityPair.key,
+                            revision: revision,
                             provider: .immichApp,
-                            compatibility: pair.value
+                            compatibility: compatibilityPair.value
                         )
                     }
-                ]
+                }
             )
         }
     }
