@@ -110,10 +110,10 @@ extension InferenceSessionCache {
         return session
     }
     
-    func load(
-        for models: [ InferenceModel ],
+    func load<S: Sequence & Sendable>(
+        for models: S,
         preferredLifespan: Duration? = nil
-    ) async throws -> [ InferenceModel.Category : InferenceSession ]  {
+    ) async throws -> [ InferenceModel.Category : InferenceSession ] where S.Element == InferenceModel {
         try await withThrowingTaskGroup(
             of: InferenceSession?.self
         ) { @Sendable group in
@@ -141,9 +141,37 @@ extension InferenceSessionCache {
         touchContinuation.yield(.init(model: model, operation: .unload))
     }
     
-    func unload(for models: [ InferenceModel ]) {
+    func unload<S: Sequence>(for models: S) where S.Element == InferenceModel {
         for model in models {
             unload(for: model)
+        }
+    }
+}
+
+extension InferenceSessionCache {
+    func reloadAll() async throws {
+        guard !sessions.isEmpty else {
+            return
+        }
+        
+        let loadedModels: [ InferenceModel ] = .init(self.sessions.keys)
+        unload(for: loadedModels)
+        
+        let preloadModels = settings.preloadModels
+        
+        let revision = settings.modelRevision
+        let regularModels = loadedModels
+            .compactMap { InferenceModel.find(model: $0, revision: revision) }
+        
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                let _ = try await self.load(for: preloadModels, preferredLifespan: .zero)
+            }
+            group.addTask {
+                let _ = try await self.load(for: regularModels)
+            }
+            
+            try await group.waitForAll()
         }
     }
 }

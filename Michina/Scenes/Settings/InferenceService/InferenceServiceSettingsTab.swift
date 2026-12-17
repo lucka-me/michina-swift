@@ -9,11 +9,15 @@ import SwiftUI
 import Magearna
 
 struct InferenceServiceSettingsTab : TabContent {
+    @Environment(\.alert) private var alert
+    
+    @State var cache = InferenceService.default.cache
     @State var settings = InferenceServiceSettings.shared
     
     var body: some TabContent<Never> {
         Tab(Self.titleKey, systemImage: Self.systemImage) {
             Form {
+                modelRevisionSection
                 optimizationSection
                 executionProviderSection
                 preloadModelsSection
@@ -28,6 +32,31 @@ struct InferenceServiceSettingsTab : TabContent {
 fileprivate extension InferenceServiceSettingsTab {
     static let titleKey: LocalizedStringKey = "InferenceService"
     static let systemImage: String = "rectangle.stack"
+}
+
+fileprivate extension InferenceServiceSettingsTab {
+    @ViewBuilder
+    var modelRevisionSection: some View {
+        Section {
+            Picker(
+                "InferenceServiceSettingsTab.ModelRevision.Picker",
+                selection: $settings.modelRevision
+            ) {
+                ForEach(InferenceModelSuite.Revision.allCases) { revision in
+                    Text(revision.branch)
+                        .tag(revision)
+                }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("InferenceServiceSettingsTab.ModelRevision")
+        } footer: {
+            Text("InferenceServiceSettingsTab.ModelRevision.Footer")
+        }
+        .onChange(of: settings.modelRevision) {
+            alert.whenTrying(cache.reloadAll)
+        }
+    }
 }
 
 fileprivate extension InferenceServiceSettingsTab {

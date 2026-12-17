@@ -1147,6 +1147,36 @@
         }
       }
     },
+    "InferenceServiceSettingsTab.ModelRevision" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model Revision"
+          }
+        }
+      }
+    },
+    "InferenceServiceSettingsTab.ModelRevision.Footer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v2 provide faster inference with less memory, and new PP-OCRv6 models."
+          }
+        }
+      }
+    },
+    "InferenceServiceSettingsTab.ModelRevision.Picker" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revision"
+          }
+        }
+      }
+    },
     "InferenceServiceSettingsTab.Optimization" : {
       "localizations" : {
         "en" : {
