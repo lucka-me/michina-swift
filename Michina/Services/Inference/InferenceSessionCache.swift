@@ -44,12 +44,12 @@ final class InferenceSessionCache {
             bufferingPolicy: .unbounded
         )
         self.touchContinuation = touchContinuation
-        Task.detached(name: "InferenceSessionCache.Touch", priority: .background) {
+        let _ = Task.detached(name: "InferenceSessionCache.Touch", priority: .background) {
             try await self.handle(touchStream: touchStream)
         }
         if !settings.preloadModels.isEmpty {
             let models = settings.preloadModels
-            Task.detached(priority: .background) {
+            let _ = Task.detached(priority: .background) {
                 try await self.load(for: models, preferredLifespan: .zero)
             }
         }
@@ -65,7 +65,7 @@ extension InferenceSessionCache {
         for model: InferenceModel,
         preferredLifespan: Duration? = nil
     ) async throws -> InferenceSession? {
-        guard !model.isBuiltin else {
+        guard !model.isBuiltin, let revision = model.revision else {
             return nil
         }
         if let session = sessions[model] {
@@ -89,7 +89,7 @@ extension InferenceSessionCache {
         let session: InferenceSession
         do {
             if !FileManager.default.fileExists(at: model.modelFileURL(in: cacheDirectory)) {
-                try await fetch(suite: model.suite)
+                try await fetch(suite: model.suite, revision: revision)
             }
             
             let options = settings.inferenceSessionOptions(for: model.compatibility)
@@ -110,10 +110,10 @@ extension InferenceSessionCache {
         return session
     }
     
-    func load(
-        for models: [ InferenceModel ],
+    func load<S: Sequence & Sendable>(
+        for models: S,
         preferredLifespan: Duration? = nil
-    ) async throws -> [ InferenceModel.Category : InferenceSession ]  {
+    ) async throws -> [ InferenceModel.Category : InferenceSession ] where S.Element == InferenceModel {
         try await withThrowingTaskGroup(
             of: InferenceSession?.self
         ) { @Sendable group in
@@ -141,9 +141,37 @@ extension InferenceSessionCache {
         touchContinuation.yield(.init(model: model, operation: .unload))
     }
     
-    func unload(for models: [ InferenceModel ]) {
+    func unload<S: Sequence>(for models: S) where S.Element == InferenceModel {
         for model in models {
             unload(for: model)
+        }
+    }
+}
+
+extension InferenceSessionCache {
+    func reloadAll() async throws {
+        guard !sessions.isEmpty else {
+            return
+        }
+        
+        let loadedModels: [ InferenceModel ] = .init(self.sessions.keys)
+        unload(for: loadedModels)
+        
+        let preloadModels = settings.preloadModels
+        
+        let revision = settings.modelRevision
+        let regularModels = loadedModels
+            .compactMap { InferenceModel.find(model: $0, revision: revision) }
+        
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                let _ = try await self.load(for: preloadModels, preferredLifespan: .zero)
+            }
+            group.addTask {
+                let _ = try await self.load(for: regularModels)
+            }
+            
+            try await group.waitForAll()
         }
     }
 }
@@ -225,7 +253,10 @@ fileprivate extension InferenceSessionCache {
 }
 
 fileprivate extension InferenceSessionCache {
-    func fetch(suite: InferenceModelSuite) async throws {
+    func fetch(
+        suite: InferenceModelSuite,
+        revision: InferenceModelSuite.Revision
+    ) async throws {
         guard fetchContinuations[suite] == nil else {
             try await withCheckedThrowingContinuation {
                 fetchContinuations[suite]!.append($0)
@@ -242,16 +273,17 @@ fileprivate extension InferenceSessionCache {
             fetchProgresses.removeValue(forKey: suite)
         }
         
+        let endpoint: InferenceModelSuite.Provider.ExternalEndpoint?
+        endpoint = switch suite.provider(revision) {
+        case .immichApp: settings.immichAppEndpoint
+        case .rapidOCR: .rapidOCR
+        default: nil
+        }
+        
         do {
-            let endpoint: InferenceModelSuite.Provider.ExternalEndpoint?
-            endpoint = switch suite.provider {
-            case .immichApp: settings.immichAppEndpoint
-            case .rapidOCR: .rapidOCR
-            case .apple: nil
-            }
-            
             try await endpoint?.fetch(
                 suite: suite,
+                revision: revision,
                 to: cacheDirectory,
                 with: fetchTaskGroup,
                 reporting: progress

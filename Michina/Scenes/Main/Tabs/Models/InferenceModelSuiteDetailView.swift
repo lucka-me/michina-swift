@@ -33,7 +33,7 @@ struct InferenceModelSuiteDetailView : View {
             }
             
             ForEach(InferenceModel.Category.allCases) { category in
-                if let model = suite.models[category] {
+                if let model = suite.models(settings.modelRevision)[category] {
                     section(model: model)
                 }
             }
@@ -50,8 +50,10 @@ fileprivate extension InferenceModelSuiteDetailView {
                 .monospaced()
                 .textSelection(.enabled)
             
-            LabeledContent("InferenceModelSuiteDetailView.Glance.Provider") {
-                Text(suite.provider.titleKey)
+            if let provider = suite.provider(settings.modelRevision) {
+                LabeledContent("InferenceModelSuiteDetailView.Glance.Provider") {
+                    Text(provider.titleKey)
+                }
             }
         }
         .buttonStyle(.link)
@@ -60,9 +62,17 @@ fileprivate extension InferenceModelSuiteDetailView {
     @ViewBuilder
     var linksSection: some View {
         Section {
-            Link("InferenceModelSuiteDetailView.Links.Homepage", destination: homepageURL)
+            if let homepageURL {
+                Link(
+                    "InferenceModelSuiteDetailView.Links.Homepage",
+                    destination: homepageURL
+                )
+            }
             if !suite.isBuiltin {
-                let directoryURL = suite.directoryURL(in: cache.cacheDirectory)
+                let directoryURL = suite.directoryURL(
+                    in: cache.cacheDirectory,
+                    revision: settings.modelRevision
+                )
                 if FileManager.default.fileExists(at: directoryURL) {
                     Button("InferenceModelSuiteDetailView.Links.OpenDirectory") {
                         NSWorkspace.shared.open(directoryURL)
@@ -82,14 +92,15 @@ fileprivate extension InferenceModelSuiteDetailView {
         .buttonStyle(.link)
     }
     
-    var homepageURL: URL {
-        let endpoint: InferenceModelSuite.Provider.Endpoint
-        endpoint = switch suite.provider {
+    var homepageURL: URL? {
+        let endpoint: InferenceModelSuite.Provider.Endpoint?
+        endpoint = switch suite.provider(settings.modelRevision) {
         case .immichApp: settings.immichAppEndpoint
         case .rapidOCR: .rapidOCR
         case .apple: .apple
+        default: nil
         }
-        return endpoint.homepageURL(of: suite)
+        return endpoint?.homepageURL(of: suite)
     }
 }
 

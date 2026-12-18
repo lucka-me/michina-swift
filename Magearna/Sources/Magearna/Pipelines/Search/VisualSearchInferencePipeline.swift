@@ -57,18 +57,41 @@ public actor VisualSearchInferencePipeline : InferencePipeline {
         let elapse = try ContinuousClock().measure {
             let processedImage = try sidecar
                 .process(image: input.image)
-            // There is a "mode" : "RGB" in preprocess_cfg.json, will there be any exception like
-            // BGR?
-            let data = try processedImage.decodeForONNX(gammas: sidecar.gammas)
-            let inputShape = sidecar.inputShape
-            precondition(
-                data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
-                "The length of input data doesn't match the input shape, check the processing."
-            )
+            
+            let data: Data
+            let elementType: ORTTensorElementDataType
+            let inputShape: [ NSNumber ]
+            
+            switch session.model.revision! {
+            case .legacy:
+                // There is a "mode" : "RGB" in preprocess_cfg.json, will there be any exception like
+                // BGR?
+                data = try processedImage.decodeForONNX(gammas: sidecar.gammas)
+                inputShape = [
+                    StaticConfigurations.batchSize,
+                    StaticConfigurations.channelCount,
+                    sidecar.inputSize.height as NSNumber,
+                    sidecar.inputSize.width as NSNumber,
+                ]
+                precondition(
+                    data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
+                    "The length of input data doesn't match the input shape, check the processing."
+                )
+                elementType = .float
+            case .revision2:
+                data = try processedImage.interleavedIntegerData()
+                inputShape = [
+                    StaticConfigurations.batchSize,
+                    sidecar.inputSize.height as NSNumber,
+                    sidecar.inputSize.width as NSNumber,
+                    StaticConfigurations.channelCount,
+                ]
+                elementType = .uInt8
+            }
             
             let inputValue = try ORTValue(
                 tensorData: .init(data: data),
-                elementType: .float,
+                elementType: elementType,
                 shape: inputShape
             )
             let outputs = try session.session.run(

@@ -99,7 +99,7 @@ fileprivate struct WebServiceBlock : View {
                     "MenuBarExtraScene.WebService.Toggle",
                     isOn: .init(
                         get: { service.status.isRunning },
-                        set: { Task(operation: $0 ? service.start : service.stop) }
+                        set: { let _ = Task(operation: $0 ? service.start : service.stop) }
                     )
                 )
                 .toggleStyle(.switch)

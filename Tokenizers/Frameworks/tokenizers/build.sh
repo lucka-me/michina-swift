@@ -11,7 +11,7 @@ fi
 
 if [ -z $CXXBRIDGE_EXECUTABLE ]
 then
-    CXXBRIDGE_EXECUTABLE=$(dirname $CARGO_EXECUTABLE)/cxxbridge
+    CXXBRIDGE_EXECUTABLE=$(which cxxbridge)
 fi
 
 export MACOSX_DEPLOYMENT_TARGET=15.0

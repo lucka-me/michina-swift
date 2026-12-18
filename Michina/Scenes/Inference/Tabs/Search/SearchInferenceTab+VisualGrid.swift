@@ -15,6 +15,8 @@ extension SearchInferenceTab {
         
         @Environment(\.alert) private var alert
         
+        @State private var settings = InferenceServiceSettings.shared
+        
         @State private var images: [ ImageData ] = [ ]
         @State private var progress: Progress? = nil
         
@@ -47,13 +49,20 @@ extension SearchInferenceTab {
             }
             .contentMargins(.top, 8, for: .scrollContent)
             .contentMargins([ .horizontal, .bottom ], 12, for: .scrollContent)
+            .onChange(
+                of: settings.modelRevision,
+                initial: true,
+                handleModelRevisionChanged
+            )
         }
     }
 }
 
 extension SearchInferenceTab.VisualGrid {
-    static let models = InferenceModelSuite.all[.search]!
-        .compactMap { $0.models[.visual] }
+    static let models = InferenceModel.groupByRevision(
+        suiteCategory: .search,
+        modelCategory: .visual
+    )
 }
 
 extension SearchInferenceTab.VisualGrid {
@@ -79,6 +88,17 @@ fileprivate extension SearchInferenceTab.VisualGrid {
             alignment: .top
         )
     ]
+}
+
+fileprivate extension SearchInferenceTab.VisualGrid {
+    func handleModelRevisionChanged() {
+        let revision = settings.modelRevision
+        model = if let model = InferenceModel.find(model: model, revision: revision) {
+            model
+        } else {
+            Self.models[revision]!.first!
+        }
+    }
 }
 
 fileprivate extension SearchInferenceTab.VisualGrid {
@@ -138,7 +158,7 @@ fileprivate extension SearchInferenceTab.VisualGrid {
                 "SearchInferenceTab.VisualGrid.Input.Model",
                 selection: $model
             ) {
-                ForEach(Self.models) { model in
+                ForEach(Self.models[settings.modelRevision]!) { model in
                     Text(model.suiteName)
                         .tag(model)
                 }

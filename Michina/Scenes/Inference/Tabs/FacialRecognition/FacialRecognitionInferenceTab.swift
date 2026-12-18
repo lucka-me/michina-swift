@@ -11,6 +11,8 @@ import SwiftUI
 struct FacialRecognitionInferenceTab : TabContent {
     @Environment(\.alert) private var alert
     
+    @State private var settings = InferenceServiceSettings.shared
+    
     @State private var values = ViewValues()
     
     @State private var detectionModel: InferenceModel
@@ -27,24 +29,33 @@ struct FacialRecognitionInferenceTab : TabContent {
     private let service = InferenceService.default
     
     init(suiteName: String?) {
+        let revision = InferenceServiceSettings.shared.modelRevision
+        
         if let suiteName {
+            let detectionModels = Self.detectionModels[revision]!
             self._detectionModel = if
-                let model = Self.detectionModels.first(where: { $0.suiteName == suiteName })
+                let model = detectionModels.first(where: { $0.suiteName == suiteName })
             {
                 .init(initialValue: model)
             } else {
-                .init(initialValue: Self.detectionModels.first!)
+                .init(initialValue: detectionModels.first!)
             }
+            
+            let recognitionModels = Self.recognitionModels[revision]!
             self._recognitionModel = if
-                let model = Self.recognitionModels.first(where: { $0.suiteName == suiteName })
+                let model = recognitionModels.first(where: { $0.suiteName == suiteName })
             {
                 .init(initialValue: model)
             } else {
-                .init(initialValue: Self.recognitionModels.first!)
+                .init(initialValue: recognitionModels.first!)
             }
         } else {
-            self._detectionModel = .init(initialValue: Self.detectionModels.first!)
-            self._recognitionModel = .init(initialValue: Self.recognitionModels.first!)
+            self._detectionModel = .init(
+                initialValue: Self.detectionModels[revision]!.first!
+            )
+            self._recognitionModel = .init(
+                initialValue: Self.recognitionModels[revision]!.first!
+            )
         }
     }
     
@@ -72,6 +83,11 @@ struct FacialRecognitionInferenceTab : TabContent {
                 }
                 .formStyle(.grouped)
             }
+            .onChange(
+                of: settings.modelRevision,
+                initial: true,
+                handleModelRevisionChanged
+            )
         }
     }
 }
@@ -81,10 +97,34 @@ extension FacialRecognitionInferenceTab {
 }
 
 fileprivate extension FacialRecognitionInferenceTab {
-    static let detectionModels = InferenceModelSuite.all[category]!
-        .compactMap { $0.models[.detection] }
-    static let recognitionModels = InferenceModelSuite.all[category]!
-        .compactMap { $0.models[.recognition] }
+    static let detectionModels = InferenceModel.groupByRevision(
+        suiteCategory: category,
+        modelCategory: .detection
+    )
+    static let recognitionModels = InferenceModel.groupByRevision(
+        suiteCategory: category,
+        modelCategory: .recognition
+    )
+}
+
+fileprivate extension FacialRecognitionInferenceTab {
+    func handleModelRevisionChanged() {
+        let revision = settings.modelRevision
+        detectionModel = if
+            let model = InferenceModel.find(model: detectionModel, revision: revision)
+        {
+            model
+        } else {
+            Self.detectionModels[revision]!.first!
+        }
+        recognitionModel = if
+            let model = InferenceModel.find(model: recognitionModel, revision: revision)
+        {
+            model
+        } else {
+            Self.recognitionModels[revision]!.first!
+        }
+    }
 }
 
 fileprivate extension FacialRecognitionInferenceTab {
@@ -122,7 +162,7 @@ fileprivate extension FacialRecognitionInferenceTab {
                 InferenceModel.Category.detection.titleKey,
                 selection: $detectionModel
             ) {
-                ForEach(Self.detectionModels) { model in
+                ForEach(Self.detectionModels[settings.modelRevision]!) { model in
                     Text(model.suiteName)
                         .tag(model)
                 }
@@ -131,7 +171,7 @@ fileprivate extension FacialRecognitionInferenceTab {
                 InferenceModel.Category.recognition.titleKey,
                 selection: $recognitionModel
             ) {
-                ForEach(Self.recognitionModels) { model in
+                ForEach(Self.recognitionModels[settings.modelRevision]!) { model in
                     Text(model.suiteName)
                         .tag(model)
                 }
@@ -528,7 +568,7 @@ fileprivate extension FacialRecognitionInferenceTab {
         private var distance: Float? {
             guard
                 let selection,
-                selection.recognitionModel == face.recognitionModel,
+                selection.recognitionModel.suiteName == face.recognitionModel.suiteName,
                 selection.id != face.id
             else {
                 return nil

@@ -17,6 +17,7 @@ public extension InferenceModelSuite.Provider {
     protocol ExternalEndpoint : Endpoint {
         func fetch(
             suite: InferenceModelSuite,
+            revision: InferenceModelSuite.Revision,
             to cacheDirectory: URL,
             with taskScheduling: some ConstrainedTaskScheduling,
             reporting progress: Progress?

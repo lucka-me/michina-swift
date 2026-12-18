@@ -22,6 +22,7 @@ public extension InferenceModelSuite.Provider {
         
         public func fetch(
             suite: InferenceModelSuite,
+            revision: InferenceModelSuite.Revision,
             to cacheDirectory: URL,
             with taskScheduling: some ConstrainedTaskScheduling,
             reporting progress: Progress?
@@ -36,7 +37,7 @@ public extension InferenceModelSuite.Provider {
                 items = ModelSuiteNameComponents.Category.allCases.map { category in
                     .init(
                         source: components.modelDownloadURL(of: category),
-                        destination: suite.models[category.modelCategory]!
+                        destination: suite.models(revision)[category.modelCategory]!
                             .modelFileURL(in: cacheDirectory),
                         size: 1
                     )
@@ -48,6 +49,7 @@ public extension InferenceModelSuite.Provider {
                         group.addTask {
                             try await Self.downloadItem(
                                 suite: suite,
+                                revision: revision,
                                 components: components,
                                 category: category,
                                 cacheDirectory: cacheDirectory,
@@ -108,13 +110,14 @@ fileprivate extension InferenceModelSuite.Provider.RapidOCREndpoint {
 fileprivate extension InferenceModelSuite.Provider.RapidOCREndpoint {
     static func downloadItem(
         suite: InferenceModelSuite,
+        revision: InferenceModelSuite.Revision,
         components: ModelSuiteNameComponents,
         category: ModelSuiteNameComponents.Category,
         cacheDirectory: URL,
         taskScheduling: some ConstrainedTaskScheduling
     ) async throws -> DownloadItem {
         let source = components.modelRawDataQueryURL(of: category)
-        let destination = suite.models[category.modelCategory]!
+        let destination = suite.models(revision)[category.modelCategory]!
             .modelFileURL(in: cacheDirectory)
         
         if let fileSize = destination.fileSize {

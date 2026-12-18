@@ -29,20 +29,42 @@ extension ArcFace {
     typealias Output = [ Embedding ]
     
     func identify(faces: [ FaceGeometry ], in image: CIImage) throws -> Output {
-        let dataBatch = try faces
+        let normalizedFaces = try faces
             .map { try normalize(face: $0, in: image) }
-            .map {
+        
+        let dataBatch: [ Data ]
+        let elementType: ORTTensorElementDataType
+        
+        let revision = session.model.revision!
+        switch revision {
+        case .legacy:
+            dataBatch = try normalizedFaces.map {
                 try $0.decodeForONNX(gamma: sidecar.gamma)
             }
+            elementType = .float
+        case .revision2:
+            dataBatch = try normalizedFaces.map {
+                try $0.interleavedIntegerData()
+            }
+            elementType = .uInt8
+        }
         
-        return if sidecar.supportsBatch || faces.count == 1 {
-            try run(
+        if sidecar.supportsBatch || faces.count == 1 {
+            return try run(
                 data: dataBatch.reduce(into: .init()) { $0.append($1) },
-                batchSize: faces.count
+                elementType: elementType,
+                inputShape: StaticConfigurations.inputShape(
+                    batchSize: faces.count,
+                    revision: revision
+                )
             )
         } else {
-            try dataBatch.map {
-                try run(data: $0, batchSize: 1)[0]
+            let inputShape = StaticConfigurations.inputShape(
+                batchSize: 1,
+                revision: revision
+            )
+            return try dataBatch.map {
+                try run(data: $0, elementType: elementType, inputShape: inputShape)[0]
             }
         }
     }
@@ -60,13 +82,26 @@ fileprivate extension ArcFace {
             CGPoint(x: 41.5493, y: 92.3655), CGPoint(x: 70.7299, y: 92.2041)
         ].map { $0.verticallyFlipped(in: inputSize) }
         
-        static func inputShape(batchSize: Int) -> [ NSNumber ] {
-            [
-                batchSize as NSNumber,
-                StaticConfigurations.channelCount,
-                StaticConfigurations.inputSize.width as NSNumber,
-                StaticConfigurations.inputSize.height as NSNumber,
-            ]
+        static func inputShape(
+            batchSize: Int,
+            revision: InferenceModelSuite.Revision
+        ) -> [ NSNumber ] {
+            switch revision {
+            case .legacy:
+                [
+                    batchSize as NSNumber,
+                    channelCount,
+                    inputSize.width as NSNumber,
+                    inputSize.height as NSNumber,
+                ]
+            case .revision2:
+                [
+                    batchSize as NSNumber,
+                    inputSize.width as NSNumber,
+                    inputSize.height as NSNumber,
+                    channelCount,
+                ]
+            }
         }
     }
 }
@@ -114,15 +149,23 @@ fileprivate extension ArcFace {
 }
 
 fileprivate extension ArcFace {
-    func run(data: Data, batchSize: Int) throws -> Output {
-        let inputShape = StaticConfigurations.inputShape(batchSize: batchSize)
+    func run(
+        data: Data,
+        elementType: ORTTensorElementDataType,
+        inputShape: [ NSNumber ]
+    ) throws -> Output {
+        let elementSize = switch session.model.revision! {
+        case .legacy: MemoryLayout<Float>.size
+        case .revision2: MemoryLayout<UInt8>.size
+        }
         precondition(
-            data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
+            data.count == inputShape.map(\.intValue).reduce(1, *) * elementSize,
             "The length of input data doesn't match the input shape, check the processing."
         )
+        
         let inputValue = try ORTValue(
             tensorData: .init(data: data),
-            elementType: .float,
+            elementType: elementType,
             shape: inputShape
         )
         

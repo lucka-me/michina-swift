@@ -23,16 +23,44 @@ struct RetinaFace : FaceDetectionFunction {
     
     func detect(image: CIImage, minimalConfidence: Float) throws -> Output {
         let (scaledImage, scale) = try scale(image: image)
-        let data = try scaledImage.decodeForONNX(gamma: StaticConfigurations.gamma)
-        precondition(
-            data.count == StaticConfigurations.inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
-            "The length of input data doesn't match the input shape, check the processing."
-        )
+        
+        let data: Data
+        let elementType: ORTTensorElementDataType
+        let inputShape: [ NSNumber ]
+        
+        switch session.model.revision! {
+        case .legacy:
+            data = try scaledImage.decodeForONNX(gamma: StaticConfigurations.gamma)
+            inputShape = [
+                StaticConfigurations.batchSize,
+                StaticConfigurations.channelCount,
+                StaticConfigurations.inputSize.height as NSNumber,
+                StaticConfigurations.inputSize.width as NSNumber,
+            ]
+            precondition(
+                data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
+                "The length of input data doesn't match the input shape, check the processing."
+            )
+            elementType = .float
+        case .revision2:
+            data = try scaledImage.interleavedIntegerData()
+            inputShape = [
+                StaticConfigurations.batchSize,
+                StaticConfigurations.inputSize.height as NSNumber,
+                StaticConfigurations.inputSize.width as NSNumber,
+                StaticConfigurations.channelCount,
+            ]
+            precondition(
+                data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<UInt8>.size,
+                "The length of input data doesn't match the input shape, check the processing."
+            )
+            elementType = .uInt8
+        }
         
         let inputValue = try ORTValue(
             tensorData: .init(data: data),
-            elementType: .float,
-            shape: StaticConfigurations.inputShape
+            elementType: elementType,
+            shape: inputShape
         )
         let outputs = try session.session.run(
             withInputs: [ session.inputNames[0] : inputValue ],
@@ -52,13 +80,6 @@ fileprivate extension RetinaFace {
         static let channelCount: NSNumber = 3
         
         static let inputSize = CGSize(width: 640, height: 640)
-        
-        static let inputShape: [ NSNumber ] = [
-            batchSize,
-            channelCount,
-            inputSize.height as NSNumber,
-            inputSize.width as NSNumber,
-        ]
         
         static let overlapThreshold = 0.4
     }
@@ -124,18 +145,13 @@ fileprivate extension RetinaFace {
                     .array(of: SIMD4<Float>.self)
                 
                 let landmarks: [ SIMD2<Float> ]
-                let landmarksPerFace: Int
-                if sidecar.supportLandmarks {
+                if sidecar.landmarksPerFace > 0 {
                     let landmarksName = session
                         .outputNames[groupIndex + sidecar.groupsCount * 2]
                     let value = outputs[landmarksName]!
                     landmarks = try value.array(of: SIMD2<Float>.self)
-                    
-                    let info = try value.tensorTypeAndShapeInfo()
-                    landmarksPerFace = info.shape[1].intValue / 2
                 } else {
                     landmarks = [ ]
-                    landmarksPerFace = 0
                 }
                 
                 let groupWidth = Int(StaticConfigurations.inputSize.width / .init(groupStride))
@@ -157,7 +173,8 @@ fileprivate extension RetinaFace {
                                 height: (boundingBox.y + boundingBox.w) / scale
                             ),
                             landmarks: landmarks[
-                                index * landmarksPerFace ..< (index + 1) * landmarksPerFace
+                                index * sidecar.landmarksPerFace ..<
+                                (index + 1) * sidecar.landmarksPerFace
                             ].map {
                                 .init(
                                     x: (anchorCol + Double($0.x) * Double(groupStride)) / scale,

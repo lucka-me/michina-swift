@@ -91,6 +91,26 @@
         }
       }
     },
+    "CharacterRecognitionInferencePage.Output.RectangleConfidence %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Box: %@"
+          }
+        }
+      }
+    },
+    "CharacterRecognitionInferencePage.Output.TextConfidence %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text: %@"
+          }
+        }
+      }
+    },
     "CharacterRecognitionInferenceTab.Action.ClearOutputHistory" : {
       "localizations" : {
         "en" : {
@@ -195,26 +215,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "CharacterRecognitionInferenceTab.Output.RectangleConfidence %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box: %@"
-          }
-        }
-      }
-    },
-    "CharacterRecognitionInferenceTab.Output.TextConfidence %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text: %@"
           }
         }
       }
@@ -1143,6 +1143,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Michina queries information and download *ImmichApp* models from Hugging Face. Some websites provide “mirror” of Hugging Face, which may provide better access in some situation like behind a firewall."
+          }
+        }
+      }
+    },
+    "InferenceServiceSettingsTab.ModelRevision" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model Revision"
+          }
+        }
+      }
+    },
+    "InferenceServiceSettingsTab.ModelRevision.Footer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v2 provide faster inference with less memory, and new PP-OCRv6 models."
+          }
+        }
+      }
+    },
+    "InferenceServiceSettingsTab.ModelRevision.Picker" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revision"
           }
         }
       }

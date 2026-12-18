@@ -30,20 +30,46 @@ struct RapidCharacterRecognition : CharacterRecognitionFunction {
         // TODO: Consider to batch same-sized boxes at once
         try rectangles.map { rectangle in
             let normalizedImage = try normalize(rectangle: rectangle, in: image)
-            let data = try normalizedImage.decodeForONNX(
-                gamma: StaticConfigurations.gamma,
-                reverseChannels: true
-            )
             
-            let inputShape = StaticConfigurations.inputShape(width: normalizedImage.width)
-            precondition(
-                data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
-                "The length of input data doesn't match the input shape, check the processing."
-            )
+            let data: Data
+            let inputShape: [ NSNumber ]
+            let elementType: ORTTensorElementDataType
+            
+            switch session.model.revision! {
+            case .legacy:
+                data = try normalizedImage.decodeForONNX(
+                    gamma: StaticConfigurations.gamma,
+                    reverseChannels: true
+                )
+                inputShape = [
+                    StaticConfigurations.batchSize,
+                    StaticConfigurations.channelCount,
+                    StaticConfigurations.inputHeight as NSNumber,
+                    normalizedImage.width as NSNumber,
+                ]
+                precondition(
+                    data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<Float>.size,
+                    "The length of input data doesn't match the input shape, check the processing."
+                )
+                elementType = .float
+            case .revision2:
+                data = try normalizedImage.interleavedIntegerData()
+                inputShape = [
+                    StaticConfigurations.batchSize,
+                    StaticConfigurations.inputHeight as NSNumber,
+                    normalizedImage.width as NSNumber,
+                    StaticConfigurations.channelCount,
+                ]
+                precondition(
+                    data.count == inputShape.map(\.intValue).reduce(1, *) * MemoryLayout<UInt8>.size,
+                    "The length of input data doesn't match the input shape, check the processing."
+                )
+                elementType = .uInt8
+            }
             
             let inputValue = try ORTValue(
                 tensorData: .init(data: data),
-                elementType: .float,
+                elementType: elementType,
                 shape: inputShape
             )
             let outputs = try session.session.run(
@@ -66,15 +92,6 @@ fileprivate extension RapidCharacterRecognition {
         
         static let batchSize: NSNumber = 1
         static let channelCount: NSNumber = 3
-        
-        static func inputShape(width: Int) -> [ NSNumber ] {
-            [
-                batchSize,
-                StaticConfigurations.channelCount,
-                inputHeight as NSNumber,
-                width as NSNumber,
-            ]
-        }
     }
 }
 
@@ -128,55 +145,74 @@ fileprivate extension RapidCharacterRecognition {
         outputs: [ String : ORTValue ],
         minimalConfidence: Float
     ) throws -> Output.Element {
-        let value = outputs[session.outputNames[0]]!
-        let shape = try value.tensorTypeAndShapeInfo().shape
-        let flatValues = try value.array(of: Float.self)
         
-        let lengthPerCharacter = shape[2].intValue
+        let indices: [ Confident<Int32> ]
         
-        let indices: [ Confident<Int> ] = stride(
-            from: flatValues.startIndex,
-            to: flatValues.endIndex,
-            by: lengthPerCharacter
-        )
-        .map { characterStartIndex -> Confident<Int> in
-            let element = flatValues[
-                characterStartIndex ..< characterStartIndex + lengthPerCharacter
-            ]
-            .enumerated()
-            .max { $0.element < $1.element }!
+        switch session.model.revision! {
+        case .legacy:
+            let value = outputs[session.outputNames[0]]!
+            let shape = try value.tensorTypeAndShapeInfo().shape
+            let flatValues = try value.array(of: Float.self)
             
-            return .init(
-                confidence: element.element,
-                item: element.offset
+            let lengthPerCharacter = shape[2].intValue
+            
+            indices = stride(
+                from: flatValues.startIndex,
+                to: flatValues.endIndex,
+                by: lengthPerCharacter
             )
-        }
-        .reduce(into: [ ]) { partial, character in
-            guard
-                let previous = partial.last,
-                previous.item == character.item
-            else {
-                partial.append(character)
-                return
+            .map { characterStartIndex in
+                let element = flatValues[
+                    characterStartIndex ..< characterStartIndex + lengthPerCharacter
+                ]
+                .enumerated()
+                .max { $0.element < $1.element }!
+                
+                return .init(
+                    confidence: element.element,
+                    item: .init(element.offset)
+                )
             }
-            guard previous.confidence < character.confidence else {
-                return
-            }
-            partial[partial.endIndex - 1] = character
-        }
-        .filter {
-            $0.item > 0
+        case .revision2:
+            indices = zip(
+                try outputs[session.outputNames[1]]!.array(of: Float.self),
+                try outputs[session.outputNames[0]]!.array(of: Int32.self)
+            )
+            .map { Confident(confidence: $0.0, item: $0.1) }
         }
         
-        let confidence = indices.reduce(Float.zero) { $0 + $1.confidence } / .init(indices.count)
+        let filteredIndices: [ Confident<Int32> ] = indices
+            .reduce(into: [ ]) { partial, character in
+                guard
+                    let previous = partial.last,
+                    previous.item == character.item
+                else {
+                    partial.append(character)
+                    return
+                }
+                
+                if previous.confidence < character.confidence {
+                    partial[partial.endIndex - 1] = character
+                }
+            }
+            .filter {
+                $0.item > 0
+            }
+        
+        guard !filteredIndices.isEmpty else {
+            return nil
+        }
+        
+        let confidence = filteredIndices.reduce(Float.zero) { $0 + $1.confidence }
+            / .init(filteredIndices.count)
         guard confidence >= minimalConfidence else {
             return nil
         }
         
         return .init(
             confidence: confidence,
-            item: indices.reduce(into: "") {
-                $0.append(sidecar.characters[$1.item])
+            item: filteredIndices.reduce(into: "") {
+                $0.append(sidecar.characters[Int($1.item)])
             }
         )
     }
