@@ -123,6 +123,7 @@ public extension InferenceModelSuite.Provider {
             
             if
                 suite.category == .facialRecognition,
+                revision == .legacy,
                 let model = suite.models(revision)[.recognition]
             {
                 try Self.addBatchDimension(for: model, in: cacheDirectory)
