@@ -88,7 +88,8 @@ extension WebService {
         let router = Router(context: WebServiceRequestContext.self)
         router.get("", use: Self.handleRoot(request:context:))
         router.get("ping", use: handlePing(request:context:))
-        router.post("predict", use: handlePredict(request:context:))
+        router.group("predict", context: PredictRequestContext.self)
+            .post(use: handlePredict(request:context:))
         
         let host = "0.0.0.0"
         let port = settings.port
@@ -165,7 +166,7 @@ fileprivate extension WebService {
 fileprivate extension WebService {
     nonisolated func handlePredict(
         request: Request,
-        context: WebServiceRequestContext
+        context: PredictRequestContext
     ) async throws -> PredictResponse {
         let requestContent = try await PredictRequest.$modelRevision.withValue(
             await inference.modelRevision
@@ -178,7 +179,7 @@ fileprivate extension WebService {
         
         reportContinuation.yield(
             .predict(
-                from: context.findClientAddress(with: request),
+                from: context.resolveRemoteAddress(with: request),
                 in: requestContent.category,
                 contentLength: request.contentLength
             )
@@ -229,7 +230,7 @@ fileprivate extension WebService {
         context: WebServiceRequestContext
     ) async throws -> String {
         reportContinuation.yield(
-            .ping(from: context.findClientAddress(with: request))
+            .ping(from: context.resolveRemoteAddress(with: request))
         )
         return "pong"
     }
