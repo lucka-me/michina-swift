@@ -16,15 +16,14 @@ public extension InferenceModelSuite {
             }
             
             if #available(macOS 15.0, *) {
-                apple(
+                appleVision(
                     in: .facialRecognition,
-                    name: "apple-vision",
                     modelCategories: [ .detection ]
                 )
             }
         },
         .search: Array {
-            immichApp(in: .search) {
+            search {
                 "RN101__openai"
                 "RN101__yfcc15m"
                 
@@ -55,14 +54,13 @@ public extension InferenceModelSuite {
                 "ViT-B-32__laion400m_e32"
                 "ViT-B-32__openai"
             }
-            immichApp(in: .search, compatibility: .inefficientCoreML) {
+            search(legacyCompatibility: .inefficientCoreML) {
                 "ViT-H-14-378-quickgelu__dfn5b"
                 "ViT-H-14-quickgelu__dfn5b"
                 "ViT-H-14__laion2b-s32b-b79k"
             }
-            immichApp(
-                in: .search,
-                compatibilities: [
+            search(
+                legacyCompatibilities: [
                     .visual : .inefficientCoreML,
                     .textual : .efficientCoreML
                 ]
@@ -74,31 +72,31 @@ public extension InferenceModelSuite {
                 "ViT-L-14__laion400m_e32"
                 "ViT-L-14__openai"
             }
-            immichApp(in: .search, compatibility: .inefficientCoreML) {
+            search(legacyCompatibility: .inefficientCoreML) {
                 "ViT-L-16-SigLIP-256__webli"
                 "ViT-L-16-SigLIP-384__webli"
                 
                 "ViT-SO400M-14-SigLIP-384__webli"
             }
-            immichApp(in: .search) {
+            search {
                 "XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k"
             }
-            immichApp(in: .search, compatibility: .inefficientCoreML) {
+            search(legacyCompatibility: .inefficientCoreML) {
                 "XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k"
             }
-            immichApp(in: .search) {
+            search {
                 "nllb-clip-base-siglip__mrl"
                 "nllb-clip-base-siglip__v1"
             }
-            immichApp(in: .search, compatibility: .inefficientCoreML) {
+            search(legacyCompatibility: .inefficientCoreML) {
                 "nllb-clip-large-siglip__mrl"
                 "nllb-clip-large-siglip__v1"
             }
-            immichApp(in: .search) {
+            search {
                 "ViT-B-16-SigLIP2__webli"
                 "ViT-B-32-SigLIP2-256__webli"
             }
-            immichApp(in: .search, compatibility: .inefficientCoreML) {
+            search(legacyCompatibility: .inefficientCoreML) {
                 "ViT-L-16-SigLIP2-256__webli"
                 "ViT-L-16-SigLIP2-384__webli"
                 "ViT-L-16-SigLIP2-512__webli"
@@ -110,9 +108,8 @@ public extension InferenceModelSuite {
                 "ViT-SO400M-16-SigLIP2-384__webli"
                 "ViT-SO400M-16-SigLIP2-512__webli"
             }
-            immichApp(
-                in: .search,
-                compatibilities: [
+            search(
+                legacyCompatibilities: [
                     // CoreML.Specification.Model exceeded maximum protobuf size of 2GB: 4635334187
                     .visual : .neuralNetworkCoreML,
                     .textual : .inefficientCoreML
@@ -121,18 +118,16 @@ public extension InferenceModelSuite {
                 "ViT-gopt-16-SigLIP2-256__webli"
                 "ViT-gopt-16-SigLIP2-384__webli"
             }
-            immichApp(
-                in: .search,
-                compatibilities: [
+            search(
+                legacyCompatibilities: [
                     .visual : .inefficientCoreML,
                     .textual : .efficientCoreML
                 ]
             ) {
                 "LABSE-Vit-L-14"
             }
-            immichApp(
-                in: .search,
-                compatibilities: [
+            search(
+                legacyCompatibilities: [
                     .visual : .efficientCoreML,
                     .textual : .inefficientCoreML
                 ]
@@ -140,20 +135,20 @@ public extension InferenceModelSuite {
                 "XLM-Roberta-Large-Vit-B-16Plus"
                 "XLM-Roberta-Large-Vit-B-32"
             }
-            immichApp(in: .search, compatibility: .inefficientCoreML) {
+            search(legacyCompatibility: .inefficientCoreML) {
                 "XLM-Roberta-Large-Vit-L-14"
             }
         },
         .characterRecognition: Array {
-            // Failed to parse the model specification. Error: Unable to parse ML Program: in
-            // operation MaxPool.0: ceil_mode must be False when pad_type is equal to same
             immichApp(in: .characterRecognition, revisions: [ .revision2 ]) {
                 "PP-OCRv6_medium"
                 "PP-OCRv6_small"
                 "PP-OCRv6_tiny"
             }
             
-            rapidOCR(compatibility: .neuralNetworkCoreML) {
+            // Failed to parse the model specification. Error: Unable to parse ML Program: in
+            // operation MaxPool.0: ceil_mode must be False when pad_type is equal to same
+            rapidOCR(legacyCompatibility: .neuralNetworkCoreML) {
                 "PP-OCRv5_server"
             }
             rapidOCR {
@@ -167,9 +162,8 @@ public extension InferenceModelSuite {
             }
             
             if #available(macOS 15.0, *) {
-                apple(
+                appleVision(
                     in: .characterRecognition,
-                    name: "apple-vision",
                     modelCategories: [ .detection, .recognition ]
                 )
             }
@@ -179,20 +173,19 @@ public extension InferenceModelSuite {
 
 fileprivate extension InferenceModelSuite {
     @available(macOS 15.0, *)
-    static func apple(
+    static func appleVision(
         in category: Category,
-        name: String,
         modelCategories: [ InferenceModel.Category ],
     ) -> Self {
         .init(
             category: category,
-            name: name,
+            name: "apple-vision",
             providers: [ nil : .apple ],
             revisions: [
                 nil : modelCategories.reduce(into: [ : ]) {
                     $0[$1] = .init(
                         suiteCategory: category,
-                        suiteName: name,
+                        suiteName: "apple-vision",
                         category: $1,
                         revision: nil,
                         provider: .apple,
@@ -202,12 +195,13 @@ fileprivate extension InferenceModelSuite {
             ]
         )
     }
-    
+}
+
+fileprivate extension InferenceModelSuite {
     @ArrayBuilder<Self>
     static func immichApp(
         in category: Category,
         revisions: [ Revision ] = Revision.allCases,
-        compatibility: InferenceModel.Compatibility = .efficientCoreML,
         @ArrayBuilder<String> names: () -> [ String ]
     ) -> [ Self ] {
         for name in names() {
@@ -223,7 +217,7 @@ fileprivate extension InferenceModelSuite {
                         suiteName: name,
                         revision: $1,
                         provider: .immichApp,
-                        compatibility: compatibility
+                        compatibility: .efficientCoreML
                     )
                 }
             )
@@ -231,41 +225,103 @@ fileprivate extension InferenceModelSuite {
     }
     
     @ArrayBuilder<Self>
-    static func immichApp(
-        in category: Category,
-        compatibilities: [ InferenceModel.Category : InferenceModel.Compatibility ],
+    static func search(
         @ArrayBuilder<String> names: () -> [ String ]
     ) -> [ Self ] {
         for name in names() {
             .init(
-                category: category,
+                category: .search,
                 name: name,
                 providers: Revision.allCases.reduce(into: [ : ]) {
                     $0[$1] = .immichApp
                 },
-                revisions: Revision.allCases.reduce(
-                    into: [ : ]
-                ) { partialRevisions, revision in
-                    partialRevisions[revision] = compatibilities.reduce(
-                        into: [ : ]
-                    ) { partialModels, compatibilityPair in
-                        partialModels[compatibilityPair.key] = .init(
-                            suiteCategory: category,
-                            suiteName: name,
-                            category: compatibilityPair.key,
-                            revision: revision,
-                            provider: .immichApp,
-                            compatibility: compatibilityPair.value
-                        )
-                    }
+                revisions: Revision.allCases.reduce(into: [ : ]) {
+                    $0[$1] = InferenceModel.create(
+                        suiteCategory: .search,
+                        suiteName: name,
+                        revision: $1,
+                        provider: .immichApp,
+                        compatibility: .efficientCoreML
+                    )
                 }
             )
         }
     }
     
     @ArrayBuilder<Self>
+    static func search(
+        legacyCompatibility: InferenceModel.Compatibility,
+        @ArrayBuilder<String> names: () -> [ String ]
+    ) -> [ Self ] {
+        for name in names() {
+            .init(
+                category: .search,
+                name: name,
+                providers: Revision.allCases.reduce(into: [ : ]) {
+                    $0[$1] = .immichApp
+                },
+                revisions: [
+                    .legacy: InferenceModel.create(
+                        suiteCategory: .search,
+                        suiteName: name,
+                        revision: .legacy,
+                        provider: .immichApp,
+                        compatibility: legacyCompatibility
+                    ),
+                    .revision2: InferenceModel.create(
+                        suiteCategory: .search,
+                        suiteName: name,
+                        revision: .revision2,
+                        provider: .immichApp,
+                        compatibility: .efficientCoreML
+                    ),
+                ]
+            )
+        }
+    }
+    
+    @ArrayBuilder<Self>
+    static func search(
+        legacyCompatibilities: [ InferenceModel.Category : InferenceModel.Compatibility ],
+        @ArrayBuilder<String> names: () -> [ String ]
+    ) -> [ Self ] {
+        for name in names() {
+            .init(
+                category: .search,
+                name: name,
+                providers: Revision.allCases.reduce(into: [ : ]) {
+                    $0[$1] = .immichApp
+                },
+                revisions: [
+                    .legacy: legacyCompatibilities.reduce(
+                        into: [ : ]
+                    ) { partialModels, compatibilityPair in
+                        partialModels[compatibilityPair.key] = .init(
+                            suiteCategory: .search,
+                            suiteName: name,
+                            category: compatibilityPair.key,
+                            revision: .legacy,
+                            provider: .immichApp,
+                            compatibility: compatibilityPair.value
+                        )
+                    },
+                    .revision2: InferenceModel.create(
+                        suiteCategory: .search,
+                        suiteName: name,
+                        revision: .revision2,
+                        provider: .immichApp,
+                        compatibility: .efficientCoreML
+                    ),
+                ]
+            )
+        }
+    }
+}
+
+fileprivate extension InferenceModelSuite {
+    @ArrayBuilder<Self>
     static func rapidOCR(
-        compatibility: InferenceModel.Compatibility = .efficientCoreML,
+        legacyCompatibility: InferenceModel.Compatibility = .efficientCoreML,
         @ArrayBuilder<String> names: () -> [ String ]
     ) -> [ Self ] {
         for name in names() {
@@ -282,7 +338,7 @@ fileprivate extension InferenceModelSuite {
                         suiteName: name,
                         revision: .legacy,
                         provider: .rapidOCR,
-                        compatibility: compatibility
+                        compatibility: legacyCompatibility
                     ),
                     .revision2: InferenceModel.create(
                         suiteCategory: .characterRecognition,
